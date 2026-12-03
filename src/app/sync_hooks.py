@@ -1,0 +1,124 @@
+"""Hooks run after background or inline item sync work completes."""
+
+import json
+import logging
+import os
+import subprocess
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
+SHELL_SCRIPT_NAME = "shell.sh"
+CONTEXT_FILE_NAME = ".sync_hook_context.json"
+MAX_ITEMS_IN_CONTEXT = 100
+
+
+@dataclass
+class ItemSyncJobContext:
+    """Structured results passed to the post-sync shell hook."""
+
+    status: str
+    result_message: str
+    processed_count: int = 0
+    updated_count: int = 0
+    events_processed: int = 0
+    events_created: int = 0
+    events_updated: int = 0
+    events_deleted: int = 0
+    user_id: int | None = None
+    processed_items: list[dict[str, object]] = field(default_factory=list)
+    updated_items: list[dict[str, object]] = field(default_factory=list)
+
+
+def data_dir() -> Path:
+    """Return Yamtrack writable data directory (SQLite, imports, shell.sh)."""
+    return Path(settings.BASE_DIR) / "db"
+
+
+def item_snapshot(item) -> dict[str, object]:
+    """Serialize an Item for the sync hook payload."""
+    return {
+        "id": item.id,
+        "title": str(item),
+        "media_type": item.media_type,
+        "source": item.source,
+        "media_id": item.media_id,
+    }
+
+
+def resolve_user_id(user) -> int | None:
+    """Normalize fetch_releases user argument to a database id."""
+    if user is None:
+        return None
+    if isinstance(user, int):
+        return user
+    user_id = getattr(user, "id", None)
+    return user_id if isinstance(user_id, int) else None
+
+
+def on_item_sync_job_complete(
+    *,
+    context: ItemSyncJobContext | None = None,
+    result_message: str | None = None,
+) -> None:
+    """Run ``db/shell.sh`` when present after an item sync job finishes."""
+    root = data_dir().resolve()
+    script = (root / SHELL_SCRIPT_NAME).resolve()
+    if not script.is_file() or not script.is_relative_to(root):
+        logger.debug("Skipping sync hook; %s not found", script)
+        return
+
+    env = os.environ.copy()
+    context_path = root / CONTEXT_FILE_NAME
+
+    if context is not None:
+        env["YAMTRACK_SYNC_RESULT"] = context.result_message
+        env["YAMTRACK_SYNC_STATUS"] = context.status
+        env["YAMTRACK_SYNC_PROCESSED_COUNT"] = str(context.processed_count)
+        env["YAMTRACK_SYNC_UPDATED_COUNT"] = str(context.updated_count)
+        env["YAMTRACK_SYNC_EVENTS_PROCESSED"] = str(context.events_processed)
+        env["YAMTRACK_SYNC_EVENTS_CREATED"] = str(context.events_created)
+        env["YAMTRACK_SYNC_EVENTS_UPDATED"] = str(context.events_updated)
+        env["YAMTRACK_SYNC_EVENTS_DELETED"] = str(context.events_deleted)
+        if context.user_id is not None:
+            env["YAMTRACK_SYNC_USER_ID"] = str(context.user_id)
+        try:
+            context_path.write_text(
+                json.dumps(asdict(context), ensure_ascii=False),
+                encoding="utf-8",
+            )
+            env["YAMTRACK_SYNC_CONTEXT_FILE"] = str(context_path)
+            env["YAMTRACK_SYNC_JSON"] = json.dumps(asdict(context), ensure_ascii=False)
+        except OSError:
+            logger.exception("Failed to write sync hook context file")
+    elif result_message is not None:
+        env["YAMTRACK_SYNC_RESULT"] = result_message
+
+    try:
+        completed = subprocess.run(  # noqa: S603
+            ["/bin/sh", str(script)],
+            cwd=str(root),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        if completed.returncode != 0:
+            logger.warning(
+                "sync hook %s exited %s: %s",
+                script,
+                completed.returncode,
+                (completed.stderr or completed.stdout or "").strip(),
+            )
+        else:
+            logger.info("sync hook %s completed", script)
+    except subprocess.TimeoutExpired:
+        logger.exception("sync hook %s timed out", script)
+    except OSError:
+        logger.exception("sync hook %s failed to start", script)
+    finally:
+        context_path.unlink(missing_ok=True)

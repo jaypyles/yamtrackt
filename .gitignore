@@ -7,6 +7,8 @@ node_modules/
 src/staticfiles
 site
 src/db/db.sqlite3
+src/db/shell.sh
+src/db/.sync_hook_context.json
 db.sqlite3-shm
 db.sqlite3-wal
 .vscode/launch.json

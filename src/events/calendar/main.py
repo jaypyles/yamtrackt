@@ -3,7 +3,13 @@ import logging
 from django.utils.translation import gettext as _
 
 from app.models import MediaTypes, Sources
-from app.sync_hooks import on_item_sync_job_complete
+from app.sync_hooks import (
+    MAX_ITEMS_IN_CONTEXT,
+    ItemSyncJobContext,
+    item_snapshot,
+    on_item_sync_job_complete,
+    resolve_user_id,
+)
 from events.models import Event
 
 from .anime import process_anime_bulk
@@ -18,16 +24,30 @@ logger = logging.getLogger(__name__)
 def fetch_releases(user=None, items_to_process=None):
     """Fetch and process releases for the calendar."""
 
-    def finish(message):
-        on_item_sync_job_complete(result_message=str(message))
-        return message
+    def finish(context: ItemSyncJobContext):
+        on_item_sync_job_complete(context=context)
+        return context.result_message
 
     if items_to_process and items_to_process[0].source == Sources.MANUAL.value:
-        return finish(_("Manual sources are not processed"))
+        message = _("Manual sources are not processed")
+        return finish(
+            ItemSyncJobContext(
+                status="skipped_manual",
+                result_message=str(message),
+                user_id=resolve_user_id(user),
+            ),
+        )
 
     items_to_process = items_to_process or get_items_to_process(user)
     if not items_to_process:
-        return finish(_("No items to process"))
+        message = _("No items to process")
+        return finish(
+            ItemSyncJobContext(
+                status="no_items",
+                result_message=str(message),
+                user_id=resolve_user_id(user),
+            ),
+        )
 
     logger.info(
         "Processing %d items:\n%s",
@@ -36,10 +56,30 @@ def fetch_releases(user=None, items_to_process=None):
     )
 
     events_bulk = process_items(items_to_process)
-    items_updated = save_events(events_bulk)
-    cleanup_invalid_events(events_bulk)
+    items_updated, events_created, events_updated = save_events(events_bulk)
+    events_deleted = cleanup_invalid_events(events_bulk)
+    message = generate_final_message(items_to_process, items_updated)
 
-    return finish(generate_final_message(items_to_process, items_updated))
+    return finish(
+        ItemSyncJobContext(
+            status="completed",
+            result_message=message,
+            processed_count=len(items_to_process),
+            updated_count=len(items_updated),
+            events_processed=len(events_bulk),
+            events_created=events_created,
+            events_updated=events_updated,
+            events_deleted=events_deleted,
+            user_id=resolve_user_id(user),
+            processed_items=[
+                item_snapshot(item) for item in items_to_process[:MAX_ITEMS_IN_CONTEXT]
+            ],
+            updated_items=[
+                item_snapshot(item)
+                for item in list(items_updated)[:MAX_ITEMS_IN_CONTEXT]
+            ],
+        ),
+    )
 
 
 def process_items(items_to_process):
@@ -114,7 +154,7 @@ def save_events(events_bulk):
         len(to_update),
     )
 
-    return items_updated
+    return items_updated, len(to_create), len(to_update)
 
 
 def format_items(items):
@@ -167,6 +207,9 @@ def cleanup_invalid_events(events_bulk):
             )
             events_to_delete.append(event.id)
 
-    if events_to_delete:
-        deleted_count = Event.objects.filter(id__in=events_to_delete).delete()[0]
-        logger.info("Deleted %s invalid events for updated items", deleted_count)
+    if not events_to_delete:
+        return 0
+
+    deleted_count = Event.objects.filter(id__in=events_to_delete).delete()[0]
+    logger.info("Deleted %s invalid events for updated items", deleted_count)
+    return deleted_count

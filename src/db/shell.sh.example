@@ -2,16 +2,29 @@
 # Copy to shell.sh beside db.sqlite3 (same folder as this example).
 # Runs after each Yamtrack item sync job (reload calendar / fetch_releases).
 #
-# ACTIVITY_MONITOR_URL: default targets the homelab activity-monitor service
-# on webservice-network. Override on the host or in compose environment.
+# Context (no argv):
+#   YAMTRACK_SYNC_RESULT          full text summary (legacy)
+#   YAMTRACK_SYNC_STATUS          skipped_manual | no_items | completed
+#   YAMTRACK_SYNC_PROCESSED_COUNT items considered
+#   YAMTRACK_SYNC_UPDATED_COUNT   items with release changes
+#   YAMTRACK_SYNC_EVENTS_*        event create/update/delete counts
+#   YAMTRACK_SYNC_USER_ID         optional user id when known
+#   YAMTRACK_SYNC_CONTEXT_FILE    JSON file (same dir) while script runs
+#   YAMTRACK_SYNC_JSON            same JSON inline (can be large)
 
 set -e
 
 ACTIVITY_MONITOR_URL="${ACTIVITY_MONITOR_URL:-http://activity-monitor:8080}"
-RESULT="${YAMTRACK_SYNC_RESULT:-Yamtrack item sync finished}"
 
-# dry_run=true avoids needing DISCORD_WEBHOOK_URL in activity-monitor for testing;
-# remove dry_run and set webhook_url / env when you want a real Discord post.
+PROCESSED="${YAMTRACK_SYNC_PROCESSED_COUNT:-0}"
+UPDATED="${YAMTRACK_SYNC_UPDATED_COUNT:-0}"
+STATUS="${YAMTRACK_SYNC_STATUS:-unknown}"
+CREATED="${YAMTRACK_SYNC_EVENTS_CREATED:-0}"
+EVENT_UPDATED="${YAMTRACK_SYNC_EVENTS_UPDATED:-0}"
+DELETED="${YAMTRACK_SYNC_EVENTS_DELETED:-0}"
+
+DESCRIPTION="status=${STATUS}, processed=${PROCESSED}, updated=${UPDATED}, events +${CREATED}/~${EVENT_UPDATED}/-${DELETED}"
+
 payload=$(cat <<EOF
 {
   "dry_run": true,
@@ -19,9 +32,14 @@ payload=$(cat <<EOF
   "payload": {
     "embeds": [
       {
-        "title": "Yamtrack sync complete",
-        "description": "$(printf '%s' "$RESULT" | sed 's/"/\\"/g' | head -c 1500)",
-        "color": 3447003
+        "title": "Yamtrack item sync",
+        "description": "${DESCRIPTION}",
+        "color": 3447003,
+        "fields": [
+          {"name": "Processed", "value": "${PROCESSED}", "inline": true},
+          {"name": "Updated", "value": "${UPDATED}", "inline": true},
+          {"name": "Events +/~/-", "value": "${CREATED}/${EVENT_UPDATED}/${DELETED}", "inline": true}
+        ]
       }
     ]
   }

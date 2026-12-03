@@ -1,67 +1,19 @@
 #!/bin/sh
 # Copy to shell.sh beside db.sqlite3 (same folder as this example).
-# Runs after each Yamtrack item sync job (reload calendar / fetch_releases).
-#
-# Context (no argv):
-#   YAMTRACK_SYNC_RESULT          full text summary (legacy)
-#   YAMTRACK_SYNC_STATUS          skipped_manual | no_items | completed
-#   YAMTRACK_SYNC_PROCESSED_COUNT items considered
-#   YAMTRACK_SYNC_UPDATED_COUNT   items with release changes
-#   YAMTRACK_SYNC_EVENTS_*        event create/update/delete counts
-#   YAMTRACK_SYNC_USER_ID         optional user id when known
-#   YAMTRACK_SYNC_CONTEXT_FILE    JSON file (same dir) while script runs
-#   YAMTRACK_SYNC_JSON            same JSON inline (can be large)
+# Discord embed layout matches homelab backup notifications (rdg backup-volumes.sh).
 
 set -e
 
 ACTIVITY_MONITOR_URL="${ACTIVITY_MONITOR_URL:-http://activity-monitor:8080}"
 
+STATUS="${YAMTRACK_SYNC_STATUS:-unknown}"
 PROCESSED="${YAMTRACK_SYNC_PROCESSED_COUNT:-0}"
 UPDATED="${YAMTRACK_SYNC_UPDATED_COUNT:-0}"
-STATUS="${YAMTRACK_SYNC_STATUS:-unknown}"
 CREATED="${YAMTRACK_SYNC_EVENTS_CREATED:-0}"
 EVENT_UPDATED="${YAMTRACK_SYNC_EVENTS_UPDATED:-0}"
 DELETED="${YAMTRACK_SYNC_EVENTS_DELETED:-0}"
+HOST="${YAMTRACK_SYNC_HOST:-$(hostname -s 2>/dev/null || hostname)}"
+STARTED="${YAMTRACK_SYNC_STARTED_AT:-}"
+DURATION_RAW="${YAMTRACK_SYNC_DURATION_SECONDS:-0}"
 
-DESCRIPTION="status=${STATUS}, processed=${PROCESSED}, updated=${UPDATED}, events +${CREATED}/~${EVENT_UPDATED}/-${DELETED}"
-
-payload=$(cat <<EOF
-{
-  "dry_run": true,
-  "label": "yamtrack-sync",
-  "payload": {
-    "embeds": [
-      {
-        "title": "Yamtrack item sync",
-        "description": "${DESCRIPTION}",
-        "color": 3447003,
-        "fields": [
-          {"name": "Processed", "value": "${PROCESSED}", "inline": true},
-          {"name": "Updated", "value": "${UPDATED}", "inline": true},
-          {"name": "Events +/~/-", "value": "${CREATED}/${EVENT_UPDATED}/${DELETED}", "inline": true}
-        ]
-      }
-    ]
-  }
-}
-EOF
-)
-
-post_activity_monitor() {
-  if command -v curl >/dev/null 2>&1; then
-    curl -sfS -X POST "${ACTIVITY_MONITOR_URL}/api/v1/deliveries" \
-      -H "Content-Type: application/json" \
-      -d "$payload"
-    return
-  fi
-  if command -v wget >/dev/null 2>&1; then
-    wget -qO- --header="Content-Type: application/json" \
-      --post-data="$payload" \
-      "${ACTIVITY_MONITOR_URL}/api/v1/deliveries"
-    return
-  fi
-  echo "need curl or wget in yamtrack container" >&2
-  exit 1
-}
-
-post_activity_monitor
+# See compose repo config/media/yamtrack/shell.sh for full embed builder.

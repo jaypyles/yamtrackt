@@ -1,4 +1,6 @@
 import logging
+import time
+from datetime import UTC, datetime
 
 from django.utils.translation import gettext as _
 
@@ -23,8 +25,12 @@ logger = logging.getLogger(__name__)
 
 def fetch_releases(user=None, items_to_process=None):
     """Fetch and process releases for the calendar."""
+    started_at = datetime.now(UTC).isoformat()
+    job_start = time.monotonic()
 
     def finish(context: ItemSyncJobContext):
+        context.started_at = started_at
+        context.duration_seconds = round(time.monotonic() - job_start, 2)
         on_item_sync_job_complete(context=context)
         return context.result_message
 

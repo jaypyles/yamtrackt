@@ -29,6 +29,8 @@ class ItemSyncJobContext:
     events_updated: int = 0
     events_deleted: int = 0
     user_id: int | None = None
+    started_at: str = ""
+    duration_seconds: float = 0
     processed_items: list[dict[str, object]] = field(default_factory=list)
     updated_items: list[dict[str, object]] = field(default_factory=list)
 
@@ -85,6 +87,8 @@ def on_item_sync_job_complete(
         env["YAMTRACK_SYNC_EVENTS_DELETED"] = str(context.events_deleted)
         if context.user_id is not None:
             env["YAMTRACK_SYNC_USER_ID"] = str(context.user_id)
+        env["YAMTRACK_SYNC_STARTED_AT"] = context.started_at
+        env["YAMTRACK_SYNC_DURATION_SECONDS"] = str(context.duration_seconds)
         try:
             context_path.write_text(
                 json.dumps(asdict(context), ensure_ascii=False),

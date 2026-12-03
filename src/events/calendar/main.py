@@ -3,6 +3,7 @@ import logging
 from django.utils.translation import gettext as _
 
 from app.models import MediaTypes, Sources
+from app.sync_hooks import on_item_sync_job_complete
 from events.models import Event
 
 from .anime import process_anime_bulk
@@ -16,12 +17,17 @@ logger = logging.getLogger(__name__)
 
 def fetch_releases(user=None, items_to_process=None):
     """Fetch and process releases for the calendar."""
+
+    def finish(message):
+        on_item_sync_job_complete(result_message=str(message))
+        return message
+
     if items_to_process and items_to_process[0].source == Sources.MANUAL.value:
-        return _("Manual sources are not processed")
+        return finish(_("Manual sources are not processed"))
 
     items_to_process = items_to_process or get_items_to_process(user)
     if not items_to_process:
-        return _("No items to process")
+        return finish(_("No items to process"))
 
     logger.info(
         "Processing %d items:\n%s",
@@ -33,7 +39,7 @@ def fetch_releases(user=None, items_to_process=None):
     items_updated = save_events(events_bulk)
     cleanup_invalid_events(events_bulk)
 
-    return generate_final_message(items_to_process, items_updated)
+    return finish(generate_final_message(items_to_process, items_updated))
 
 
 def process_items(items_to_process):

@@ -19,8 +19,9 @@ def data_dir() -> Path:
 
 def on_item_sync_job_complete(*, result_message: str | None = None) -> None:
     """Run ``db/shell.sh`` when present after an item sync job finishes."""
-    script = data_dir() / SHELL_SCRIPT_NAME
-    if not script.is_file():
+    root = data_dir().resolve()
+    script = (root / SHELL_SCRIPT_NAME).resolve()
+    if not script.is_file() or not script.is_relative_to(root):
         logger.debug("Skipping sync hook; %s not found", script)
         return
 
@@ -29,9 +30,9 @@ def on_item_sync_job_complete(*, result_message: str | None = None) -> None:
         env["YAMTRACK_SYNC_RESULT"] = result_message
 
     try:
-        completed = subprocess.run(
+        completed = subprocess.run(  # noqa: S603
             ["/bin/sh", str(script)],
-            cwd=str(data_dir()),
+            cwd=str(root),
             env=env,
             capture_output=True,
             text=True,

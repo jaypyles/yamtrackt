@@ -36,7 +36,9 @@ sed -i \
     /etc/nginx/nginx.conf /etc/nginx/nginx.ipv6.conf
 
 chown abc:abc /yamtrack
-chown -R abc:abc db
+chown abc:abc db
+# shell.sh may be bind-mounted read-only from compose (${RDG_CONFIG}/yamtrack/shell.sh).
+find db -mindepth 1 \( -name shell.sh \) -prune -o -exec chown -R abc:abc {} +
 chown -R abc:abc staticfiles
 chown -R abc:abc /var/log/nginx
 chown -R abc:abc /var/lib/nginx

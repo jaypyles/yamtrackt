@@ -47,11 +47,21 @@ payload=$(cat <<EOF
 EOF
 )
 
-if command -v curl >/dev/null 2>&1; then
-  curl -sfS -X POST "${ACTIVITY_MONITOR_URL}/api/v1/deliveries" \
-    -H "Content-Type: application/json" \
-    -d "$payload"
-else
-  echo "curl not installed in container; install curl or customize shell.sh" >&2
+post_activity_monitor() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -sfS -X POST "${ACTIVITY_MONITOR_URL}/api/v1/deliveries" \
+      -H "Content-Type: application/json" \
+      -d "$payload"
+    return
+  fi
+  if command -v wget >/dev/null 2>&1; then
+    wget -qO- --header="Content-Type: application/json" \
+      --post-data="$payload" \
+      "${ACTIVITY_MONITOR_URL}/api/v1/deliveries"
+    return
+  fi
+  echo "need curl or wget in yamtrack container" >&2
   exit 1
-fi
+}
+
+post_activity_monitor

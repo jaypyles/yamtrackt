@@ -9,6 +9,8 @@ from pathlib import Path
 
 from django.conf import settings
 
+from app import config
+
 logger = logging.getLogger(__name__)
 
 SHELL_SCRIPT_NAME = "shell.sh"
@@ -83,12 +85,11 @@ def format_release_label(event) -> str:
     if event.content_number is None:
         return str(item)
     try:
-        from app import config
-
         short_unit = config.get_translated_short_unit(item.media_type)
-        return f"{item} {short_unit}{event.content_number}"
     except KeyError:
         return f"{item} ({event.content_number})"
+    else:
+        return f"{item} {short_unit}{event.content_number}"
 
 
 def event_change_snapshot(event, action: str) -> dict[str, object]:

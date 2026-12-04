@@ -40,7 +40,7 @@ class SyncHooksTests(SimpleTestCase):
     """Tests for post-sync shell hook."""
 
     def test_json_safe_coerces_lazy_dict_keys(self):
-        """gettext lazy labels must not break hook JSON serialization."""
+        """Gettext lazy labels must not break hook JSON serialization."""
         payload = {_("Anime"): 2, "nested": [{"label": _("TV Show")}]}
         safe = json_safe(payload)
         encoded = json.dumps(safe, ensure_ascii=False)

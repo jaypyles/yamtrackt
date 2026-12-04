@@ -25,7 +25,13 @@ class ImportMediaLanguageTests(TestCase):
         def importer(_identifier, _user, _mode):
             return {}, None
 
-        result = import_media(importer, "identifier", self.user.id, "new")
+        result = import_media(
+            importer,
+            "identifier",
+            self.user.id,
+            "new",
+            source_label="Test",
+        )
 
         with translation.override("it-it"):
             expected = translation.gettext("No media was imported.")
@@ -42,7 +48,13 @@ class ImportMediaLanguageTests(TestCase):
             active_languages.append(translation.get_language())
             return {}, None
 
-        import_media(importer, "identifier", self.user.id, "new")
+        import_media(
+            importer,
+            "identifier",
+            self.user.id,
+            "new",
+            source_label="Test",
+        )
 
         self.assertEqual(active_languages, ["it-it"])
         self.assertEqual(translation.get_language(), language_before)

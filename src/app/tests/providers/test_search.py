@@ -204,11 +204,30 @@ class Search(TestCase):
         for game in response["results"]:
             self.assertTrue(all(key in game for key in required_keys))
 
-    def test_books(self):
+    @patch("app.providers.openlibrary.services.api_request")
+    def test_books(self, mock_api_request):
         """Test the search method for books.
 
         Assert that all required keys are present in each entry.
         """
+        mock_api_request.return_value = {
+            "numFound": 1,
+            "docs": [
+                {
+                    "title": "The Name of the Wind",
+                    "key": "/works/OL123W",
+                    "editions": {
+                        "docs": [
+                            {
+                                "key": "/books/OL456M",
+                                "title": "The Name of the Wind",
+                                "cover_i": 123,
+                            },
+                        ],
+                    },
+                },
+            ],
+        }
         response = openlibrary.search("The Name of the Wind", 1)
         required_keys = {"media_id", "media_type", "title", "image"}
 

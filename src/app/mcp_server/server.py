@@ -96,7 +96,9 @@ def yamtrack_search_catalog(
     )
 
 
-@mcp.tool(description="Update status, progress, score, notes, or dates on tracked media")
+@mcp.tool(
+    description="Update status, progress, score, notes, or dates on tracked media"
+)
 def yamtrack_update_media(
     media_type: str,
     instance_id: int,
@@ -124,7 +126,9 @@ def yamtrack_update_media(
     )
 
 
-@mcp.tool(description="Queue a one-shot import (steam, crunchyroll, trakt, mal, anilist, kitsu, simkl)")
+@mcp.tool(
+    description="Queue a one-shot import (steam, crunchyroll, trakt, mal, anilist, kitsu, simkl)"
+)
 def yamtrack_trigger_import(
     source: str,
     identifier: str,

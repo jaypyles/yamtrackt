@@ -28,6 +28,7 @@ class ExportCSVTest(TestCase):
 
     def setUp(self):
         """Create necessary data for the tests."""
+
         def _metadata_stub(
             media_type,
             _media_id,

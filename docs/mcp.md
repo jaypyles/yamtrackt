@@ -63,6 +63,13 @@ Environment:
 | `YAMTRACK_MCP_PATH` | `/mcp` |
 | `MCP_RESOURCE_URL` | first `URLS` entry + `/mcp` |
 
+## Writes (MCP vs REST)
+
+- **MCP** (`yamtrack_update_media`, `yamtrack_trigger_import`, …) calls the same Python services as the JSON API **in process** — no Django CSRF layer.
+- **REST** (`PATCH`/`PUT`/`POST`/`DELETE` on `/api/v1/...`) is token-authenticated and **csrf-exempt** so bots and scripts can write without session cookies.
+
+Updatable fields via API/MCP: `status`, `progress`, `score`, `notes`, `start_date`, `end_date`. Status values: `Completed`, `In progress`, `Planning`, `Paused`, `Dropped`.
+
 ## Tools
 
 - `yamtrack_profile`

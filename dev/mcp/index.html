@@ -673,6 +673,7 @@
 </span></code></pre></div>
 <h2 id="http-in-container">HTTP (in-container)<a class="headerlink" href="#http-in-container" title="Permanent link">&para;</a></h2>
 <p>Default: streamable HTTP on <code>127.0.0.1:23848/mcp</code>, proxied by nginx at <strong><code>/mcp</code></strong> on the main Yamtrack port.</p>
+<p>Nginx sets <code>Host: 127.0.0.1:23848</code> when proxying to MCP (the Python server only accepts localhost Host headers). Docker clients can also send that <code>Host</code> when calling <code>http://yamtrackt:&lt;port&gt;/mcp</code>.</p>
 <p>Set <code>MCP_RESOURCE_URL</code> to the public URL (e.g. <code>https://track.example.com/mcp</code>) for OAuth metadata.</p>
 <p>Environment:</p>
 <table>

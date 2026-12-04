@@ -1,0 +1,1 @@
+"""Yamtrack MCP server package."""

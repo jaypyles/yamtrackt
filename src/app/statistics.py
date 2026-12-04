@@ -52,6 +52,28 @@ def parse_activity_date_range(request):
     return start_date, end_date
 
 
+def parse_activity_date_strings(
+    start_date_str: str | None,
+    end_date_str: str | None,
+):
+    """Parse optional YYYY-MM-DD bounds; ``all``/empty means unbounded."""
+    if start_date_str == "all" or end_date_str == "all":
+        return None, None
+    if not start_date_str and not end_date_str:
+        return None, None
+
+    start_date = parse_date(start_date_str) if start_date_str else None
+    end_date = parse_date(end_date_str) if end_date_str else None
+    if start_date and end_date:
+        start_date = timezone.make_aware(
+            datetime.datetime.combine(start_date, datetime.datetime.min.time()),
+        )
+        end_date = timezone.make_aware(
+            datetime.datetime.combine(end_date, datetime.datetime.max.time()),
+        )
+    return start_date, end_date
+
+
 def get_user_media(user, start_date, end_date):
     """Get all media items and their counts for a user within date range."""
     media_models = [

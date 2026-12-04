@@ -676,3 +676,10 @@ if not REGISTRATION:
 REDIRECT_LOGIN_TO_SSO = config("REDIRECT_LOGIN_TO_SSO", default=False, cast=bool)
 
 SESSION_COOKIE_AGE = config("SESSION_COOKIE_AGE", default=60 * 60 * 24 * 14, cast=int)
+
+_default_mcp_public = URLS[0].rstrip("/") + "/mcp" if URLS and URLS[0] else "http://127.0.0.1:8000/mcp"
+MCP_RESOURCE_URL = config("MCP_RESOURCE_URL", default=_default_mcp_public)
+YAMTRACK_MCP_ENABLED = config("YAMTRACK_MCP_ENABLED", default=True, cast=bool)
+YAMTRACK_MCP_HOST = config("YAMTRACK_MCP_HOST", default="127.0.0.1")
+YAMTRACK_MCP_PORT = config("YAMTRACK_MCP_PORT", default=23848, cast=int)
+YAMTRACK_MCP_PATH = config("YAMTRACK_MCP_PATH", default="/mcp")

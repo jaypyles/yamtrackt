@@ -18,6 +18,36 @@ urlpatterns = [
         api.api_media_list,
         name="api_media_list",
     ),
+    path(
+        "api/v1/media/<media_type:media_type>/<str:token>/<int:instance_id>/",
+        api.api_media_update,
+        name="api_media_update",
+    ),
+    path(
+        "api/v1/search/<str:token>/",
+        api.api_search,
+        name="api_search",
+    ),
+    path(
+        "api/v1/profile/<str:token>/",
+        api.api_profile,
+        name="api_profile",
+    ),
+    path(
+        "api/v1/import-schedules/<str:token>/",
+        api.api_import_schedules,
+        name="api_import_schedules",
+    ),
+    path(
+        "api/v1/import-schedules/<str:token>/delete/",
+        api.api_import_schedule_delete,
+        name="api_import_schedule_delete",
+    ),
+    path(
+        "api/v1/import/<str:source>/<str:token>/",
+        api.api_trigger_import,
+        name="api_trigger_import",
+    ),
     path("<str:username>/<media_type:media_type>", views.media_list, name="medialist"),
     path("search", views.media_search, name="search"),
     path(

@@ -1,166 +1,159 @@
-"""JSON API views for dashboards and external integrations."""
+"""JSON API views for dashboards, MCP, and external integrations."""
 
+import json
 import logging
-from decimal import Decimal
 
 from django.contrib.auth.decorators import login_not_required
-from django.core.paginator import Paginator
 from django.http import Http404, JsonResponse
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_http_methods
 
+from app import api_services
 from app import statistics as stats
-from app.models import BasicMedia, MediaTypes, Status
-from users.models import MediaSortChoices, MediaStatusChoices, User
+from app.models import MediaTypes
 
 logger = logging.getLogger(__name__)
 
-_MEDIA_LIST_PAGE_SIZE = 100
+
+def _api_error_response(error: api_services.ApiError) -> JsonResponse:
+    return JsonResponse({"error": error.message}, status=error.status)
 
 
-def _serialize_datetime(value):
-    """Return an ISO-8601 string for a datetime, or None."""
-    if value is None:
-        return None
-    return value.isoformat()
-
-
-def _serialize_score(value):
-    """Return a JSON-friendly score value."""
-    if value is None:
-        return None
-    if isinstance(value, Decimal):
-        return float(value)
-    return value
-
-
-def _user_from_token(token, *, api_name):
-    """Resolve a user from an integration token or raise Http404."""
+def _api_user(token: str):
     try:
-        return User.objects.get(token=token)
-    except User.DoesNotExist as error:
-        logger.warning("%s API: invalid token", api_name)
-        raise Http404 from error
+        return api_services.user_from_token(token)
+    except api_services.NotFoundError as error:
+        raise Http404(error.message) from error
 
 
-def _serialize_media_entry(media, media_type):
-    """Serialize a tracked media instance for the JSON API."""
-    item = media.item
-    entry = {
-        "id": media.id,
-        "media_id": item.media_id,
-        "source": item.source,
-        "media_type": item.media_type,
-        "title": item.title,
-        "image": item.image,
-        "season_number": item.season_number,
-        "episode_number": item.episode_number,
-        "status": media.status,
-        "score": _serialize_score(media.score),
-        "progress": media.progress,
-        "max_progress": getattr(media, "max_progress", None),
-        "start_date": _serialize_datetime(media.start_date),
-        "end_date": _serialize_datetime(media.end_date),
-        "notes": media.notes,
-        "created_at": _serialize_datetime(media.created_at),
-        "repeats": getattr(media, "repeats", 1),
-    }
-    if media_type == MediaTypes.TV.value:
-        entry["last_watched"] = media.last_watched
-    return entry
-
-
-def _parse_media_list_filters(request):
-    """Parse optional status/sort/search query params for media list."""
-    status_filter = request.GET.get("status") or MediaStatusChoices.ALL
-    if status_filter not in MediaStatusChoices.values:
-        status_filter = MediaStatusChoices.ALL
-
-    sort_filter = request.GET.get("sort")
-    if sort_filter and sort_filter not in MediaSortChoices.values:
-        sort_filter = None
-
-    search = request.GET.get("search") or None
-    return status_filter, sort_filter, search
+def _json_body(request) -> dict:
+    if not request.body:
+        return {}
+    try:
+        return json.loads(request.body.decode("utf-8"))
+    except json.JSONDecodeError as error:
+        message = "Invalid JSON body"
+        raise api_services.ApiError(message) from error
 
 
 @login_not_required
 @require_GET
 def api_statistics(request, token):
-    """Return consumption statistics for the user identified by token.
-
-    Optional query params match the HTML statistics page:
-    ``start-date`` and ``end-date`` as ``YYYY-MM-DD``, or ``all`` for both.
-    """
-    user = _user_from_token(token, api_name="Statistics")
-
+    """Return consumption statistics for the user identified by token."""
+    user = _api_user(token)
     start_date, end_date = stats.parse_activity_date_range(request)
-    user_media, media_count = stats.get_user_media(user, start_date, end_date)
-    status_distribution = stats.get_status_distribution(user_media)
-    consumption_stats = stats.get_consumption_stats(user_media, media_count)
-
-    consumption = [
-        {
-            "media_type": entry["media_type"],
-            "value": entry["value"],
-            "descriptor": str(entry["descriptor"]),
-        }
-        for entry in consumption_stats
-    ]
-
     return JsonResponse(
-        {
-            "start_date": _serialize_datetime(start_date),
-            "end_date": _serialize_datetime(end_date),
-            "media_count": media_count,
-            "in_progress": stats.get_status_total(
-                status_distribution,
-                Status.IN_PROGRESS.value,
-            ),
-            "consumption": consumption,
-        },
+        api_services.statistics_payload(user, start_date=start_date, end_date=end_date),
     )
 
 
 @login_not_required
 @require_GET
 def api_media_list(request, media_type, token):
-    """Return tracked media of ``media_type`` for the user identified by token.
+    """Return tracked media for the user identified by token."""
+    user = _api_user(token)
+    try:
+        page = int(request.GET.get("page", 1))
+    except ValueError as error:
+        raise Http404 from error
+    try:
+        payload = api_services.list_media_payload(
+            user,
+            media_type,
+            status_filter=request.GET.get("status"),
+            sort_filter=request.GET.get("sort"),
+            search=request.GET.get("search"),
+            page=page,
+        )
+    except api_services.NotFoundError as error:
+        raise Http404(error.message) from error
+    return JsonResponse(payload)
 
-    Optional query params:
-    ``status`` (default ``All``), ``sort``, ``search``, and ``page`` (1-based).
-    """
-    if media_type == MediaTypes.EPISODE.value:
-        raise Http404
 
-    user = _user_from_token(token, api_name="Media")
-    status_filter, sort_filter, search = _parse_media_list_filters(request)
+@login_not_required
+@require_GET
+def api_search(request, token):
+    """Search external catalogs (TMDB, IGDB, …) for the token's user."""
+    user = _api_user(token)
+    media_type = request.GET.get("media_type", MediaTypes.MOVIE.value)
+    query = request.GET.get("q", "")
+    try:
+        page = int(request.GET.get("page", 1))
+    except ValueError as error:
+        raise Http404 from error
+    try:
+        payload = api_services.search_catalog(
+            user,
+            media_type=media_type,
+            query=query,
+            page=page,
+            source=request.GET.get("source"),
+        )
+    except api_services.ApiError as error:
+        return _api_error_response(error)
+    return JsonResponse(payload)
 
-    media_queryset = BasicMedia.objects.get_media_list(
-        user=user,
-        media_type=media_type,
-        status_filter=status_filter,
-        sort_filter=sort_filter,
-        search=search,
-    )
 
-    paginator = Paginator(media_queryset, _MEDIA_LIST_PAGE_SIZE)
-    page_number = request.GET.get("page", 1)
-    media_page = paginator.get_page(page_number)
+@login_not_required
+@require_http_methods(["PATCH", "PUT"])
+def api_media_update(request, media_type, token, instance_id):
+    """Update tracked media fields (status, progress, score, notes, dates)."""
+    user = _api_user(token)
+    try:
+        body = _json_body(request)
+        entry = api_services.update_media(user, media_type, int(instance_id), body)
+    except api_services.ApiError as error:
+        return _api_error_response(error)
+    except api_services.NotFoundError as error:
+        raise Http404(error.message) from error
+    return JsonResponse({"media": entry})
 
-    BasicMedia.objects.annotate_max_progress(
-        media_page.object_list,
-        media_type,
-    )
 
-    return JsonResponse(
-        {
-            "media_type": media_type,
-            "count": paginator.count,
-            "page": media_page.number,
-            "num_pages": paginator.num_pages,
-            "results": [
-                _serialize_media_entry(media, media_type)
-                for media in media_page.object_list
-            ],
-        },
-    )
+@login_not_required
+@require_GET
+def api_import_schedules(_request, token):
+    """List enabled periodic import tasks for the token's user."""
+    user = _api_user(token)
+    return JsonResponse({"schedules": api_services.list_import_schedules(user)})
+
+
+@login_not_required
+@require_http_methods(["DELETE"])
+def api_import_schedule_delete(request, token):
+    """Delete one periodic import schedule owned by the token's user."""
+    user = _api_user(token)
+    try:
+        body = _json_body(request)
+        task_name = body.get("task_name") or request.GET.get("task_name")
+        if not task_name:
+            message = "task_name is required"
+            raise api_services.ApiError(message)
+        api_services.delete_import_schedule(user, str(task_name))
+    except api_services.ApiError as error:
+        return _api_error_response(error)
+    return JsonResponse({"deleted": True, "task_name": task_name})
+
+
+@login_not_required
+@require_http_methods(["POST"])
+def api_trigger_import(request, source, token):
+    """Queue a one-shot integration import Celery task."""
+    user = _api_user(token)
+    try:
+        body = _json_body(request)
+        result = api_services.trigger_import(
+            user,
+            source,
+            mode=str(body.get("mode", "new")),
+            identifier=body.get("identifier"),
+        )
+    except api_services.ApiError as error:
+        return _api_error_response(error)
+    return JsonResponse(result, status=202)
+
+
+@login_not_required
+@require_GET
+def api_profile(_request, token):
+    """Return basic profile info for the token's user."""
+    user = _api_user(token)
+    return JsonResponse(api_services.user_profile(user))

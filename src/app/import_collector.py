@@ -39,7 +39,7 @@ class ImportChangeCollector:
         progress_display = _format_progress(media_obj, media_type)
         score = getattr(media_obj, "score", None)
         status = getattr(media_obj, "status", "") or ""
-        media_type_label = MediaTypes(media_type).label
+        media_type_label = str(MediaTypes(media_type).label)
         metadata_source_label = _metadata_source_label(item.source)
 
         detail_parts: list[str] = [media_type_label]
@@ -71,6 +71,13 @@ class ImportChangeCollector:
                 "label": label,
             },
         )
+
+
+def _metadata_source_label(source: str) -> str:
+    try:
+        return Sources(source).label
+    except ValueError:
+        return source
 
 
 def _format_progress(media_obj, media_type: str) -> str:

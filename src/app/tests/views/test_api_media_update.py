@@ -1,4 +1,4 @@
-"""Tests for PATCH /api/v1/media/<media_type>/<token>/<id>/ (token auth, no session CSRF)."""
+"""Token-authenticated media PATCH API (no browser CSRF)."""
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -11,6 +11,7 @@ class ApiMediaUpdateTests(TestCase):
     """Unsafe methods must not require a browser CSRF cookie."""
 
     def setUp(self):
+        """User, token, and one anime row for PATCH tests."""
         credentials = {"username": "apiwriter", "password": "12345"}
         self.user = get_user_model().objects.create_user(**credentials)
         self.user.token = "write-token"  # noqa: S105
@@ -39,6 +40,7 @@ class ApiMediaUpdateTests(TestCase):
         )
 
     def test_patch_status_without_csrf_token(self):
+        """PATCH with integration token succeeds without CSRF cookie."""
         client = Client(enforce_csrf_checks=True)
         response = client.patch(
             self.url,

@@ -620,6 +620,7 @@ class Metadata(TestCase):
     @patch("app.providers.openlibrary.asyncio.sleep", new_callable=AsyncMock)
     def test_openlibrary_author_fetch_retries_transient_errors(self, mock_sleep):
         """Test Open Library author fetches retry server errors."""
+        mock_sleep.reset_mock()
         failed_response = MagicMock(status=503)
         ok_response = MagicMock(status=200)
         ok_response.json = AsyncMock(return_value={"name": "George Orwell"})
@@ -638,6 +639,7 @@ class Metadata(TestCase):
     @patch("app.providers.openlibrary.asyncio.sleep", new_callable=AsyncMock)
     def test_openlibrary_author_fetch_does_not_retry_not_found(self, mock_sleep):
         """Test Open Library author fetches don't retry client errors."""
+        mock_sleep.reset_mock()
         session = MagicMock()
         session.get.return_value.__aenter__.return_value = MagicMock(status=404)
 
@@ -654,6 +656,7 @@ class Metadata(TestCase):
         mock_sleep,
     ):
         """Test Open Library author fetches return None when retries run out."""
+        mock_sleep.reset_mock()
         session = MagicMock()
         session.get.return_value.__aenter__.return_value = MagicMock(status=503)
 

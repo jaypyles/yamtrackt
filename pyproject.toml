@@ -29,6 +29,7 @@ dependencies = [
   "django-widget-tweaks~=1.5.1",
   "gunicorn~=26.0.0",
   "icalendar~=7.2.2",
+  "mcp>=2.3.0",
   "pillow~=12.3.0",
   "psycopg[binary,pool]~=3.3.4",
   "python-decouple~=3.8",
@@ -83,6 +84,12 @@ max-positional-args = 6
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"src/app/api_services.py" = ["D103", "D107", "D101", "TRY003", "EM101", "EM102", "C901", "PLR0912", "PLC0415"]
+"src/app/mcp_server/**/*.py" = ["D103", "PLC0415", "E501", "PLR0917", "D102"]
+"src/app/tests/test_api_services.py" = ["D101", "D102", "S106"]
+"src/app/api.py" = ["TRY301"]
 
 [tool.djlint]
 custom_blocks = "element,slot,setvar"

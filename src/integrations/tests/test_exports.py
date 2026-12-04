@@ -1,6 +1,7 @@
 import csv
 from datetime import UTC, datetime
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
@@ -27,6 +28,37 @@ class ExportCSVTest(TestCase):
 
     def setUp(self):
         """Create necessary data for the tests."""
+
+        def _metadata_stub(
+            media_type,
+            _media_id,
+            _source,
+            season_numbers=None,
+            **_kwargs,
+        ):
+            base = {
+                "max_progress": 500,
+                "title": "Export test title",
+                "image": "https://image.url",
+            }
+            if media_type == "tv_with_seasons":
+                season_number = (season_numbers or [1])[0]
+                season_key = f"season/{season_number}"
+                return {
+                    season_key: {
+                        **base,
+                        "episodes": [{"episode_number": 1}],
+                    },
+                }
+            return base
+
+        self._metadata_patcher = patch(
+            "app.models.providers.services.get_media_metadata",
+            side_effect=_metadata_stub,
+        )
+        self._metadata_patcher.start()
+        self.addCleanup(self._metadata_patcher.stop)
+
         self.credentials = {"username": "test", "password": "12345"}
         self.user = get_user_model().objects.create_superuser(**self.credentials)
         self.client.login(**self.credentials)

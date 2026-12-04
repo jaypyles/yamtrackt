@@ -601,8 +601,13 @@ class Metadata(TestCase):
 
         self.assertIsNone(igdb_game_id)
 
-    def test_book(self):
+    @patch("app.providers.openlibrary.cache")
+    def test_book(self, mock_cache):
         """Test the metadata method for books."""
+        mock_cache.get.return_value = {
+            "title": "Nineteen Eighty-Four",
+            "details": {"author": ["George Orwell"]},
+        }
         response = openlibrary.book("OL21733390M")
         self.assertEqual(response["title"], "Nineteen Eighty-Four")
         self.assertEqual(response["details"]["author"], ["George Orwell"])

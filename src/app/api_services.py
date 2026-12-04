@@ -6,13 +6,15 @@ import logging
 from decimal import Decimal
 from typing import Any
 
+from django.apps import apps
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator
 from django.utils import timezone
 
 from app import config as app_config
 from app import statistics as stats
-from app.models import BasicMedia, MediaTypes, Status
+from app.forms import get_form_class
+from app.models import BasicMedia, Item, MediaTypes, Status
 from app.providers import services
 from integrations import tasks as integration_tasks
 from users.models import MediaSortChoices, MediaStatusChoices, User
@@ -279,6 +281,94 @@ def update_media(
     media.save()
     BasicMedia.objects.annotate_max_progress([media], media_type)
     return serialize_media_entry(media, media_type)
+
+
+def _normalize_status_value(raw: Any) -> str:
+    if isinstance(raw, str) and raw in Status.values:
+        return raw
+    valid = ", ".join(Status.values)
+    raise ApiError(f"Invalid status '{raw}'. Use one of: {valid}")
+
+
+def create_media(
+    user: User,
+    media_type: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Track new catalog media (same flow as UI media_save, no instance_id)."""
+    source = payload.get("source")
+    media_id = str(payload.get("media_id", "")).strip()
+    if not source or not media_id:
+        raise ApiError("source and media_id are required")
+
+    if media_type == MediaTypes.EPISODE.value:
+        raise ApiError("Tracking episodes via API is not supported")
+
+    season_number = payload.get("season_number")
+    if season_number is not None and season_number != "":
+        season_number = int(season_number)
+
+    existing = BasicMedia.objects.filter_media(
+        user,
+        media_id,
+        media_type,
+        source,
+        season_number=season_number,
+    ).first()
+    if existing:
+        raise ApiError("Media already tracked", status=409)
+
+    season_args = [season_number] if season_number is not None else None
+    metadata = services.get_media_metadata(media_type, media_id, source, season_args)
+
+    item, _created = Item.objects.get_or_create(
+        media_id=media_id,
+        source=source,
+        media_type=media_type,
+        season_number=season_number,
+        defaults={
+            "title": metadata["title"],
+            "image": metadata.get("image", ""),
+        },
+    )
+
+    model = apps.get_model(app_label="app", model_name=media_type)
+    instance = model(item=item, user=user)
+
+    form_data: dict[str, Any] = {
+        "media_id": media_id,
+        "source": source,
+        "media_type": media_type,
+        "instance_id": "",
+    }
+    if season_number is not None:
+        form_data["season_number"] = season_number
+
+    if "status" in payload:
+        form_data["status"] = _normalize_status_value(payload["status"])
+    else:
+        form_data["status"] = Status.PLANNING.value
+
+    for field in _UPDATABLE_FIELDS:
+        if field == "status":
+            continue
+        if field in payload:
+            form_data[field] = payload[field]
+
+    if "progress" not in form_data:
+        form_data["progress"] = 0
+
+    form_class = get_form_class(media_type)
+    if form_class is None:
+        raise ApiError(f"Unsupported media_type '{media_type}'")
+
+    form = form_class(form_data, instance=instance)
+    if not form.is_valid():
+        raise ApiError(f"Invalid media data: {form.errors.as_json()}")
+
+    saved = form.save()
+    BasicMedia.objects.annotate_max_progress([saved], media_type)
+    return serialize_media_entry(saved, media_type)
 
 
 def list_import_schedules(user: User) -> list[dict[str, Any]]:

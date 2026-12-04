@@ -97,6 +97,45 @@ def yamtrack_search_catalog(
 
 
 @mcp.tool(
+    description=(
+        "Track catalog media for the user (mal, tmdb, etc.). "
+        "Requires source and media_id; optional status (default Planning)."
+    )
+)
+def yamtrack_track_media(  # noqa: PLR0913
+    media_type: str,
+    source: str,
+    media_id: str,
+    token: str | None = None,
+    status: str | None = None,
+    progress: int | None = None,
+    score: float | None = None,
+    notes: str | None = None,
+    season_number: int | None = None,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "source": source,
+        "media_id": media_id,
+    }
+    if status is not None:
+        payload["status"] = status
+    if progress is not None:
+        payload["progress"] = progress
+    if score is not None:
+        payload["score"] = score
+    if notes is not None:
+        payload["notes"] = notes
+    if season_number is not None:
+        payload["season_number"] = season_number
+    return _api_call(
+        api_services.create_media,
+        _user(token),
+        media_type,
+        payload,
+    )
+
+
+@mcp.tool(
     description="Update status, progress, score, notes, or dates on tracked media"
 )
 def yamtrack_update_media(

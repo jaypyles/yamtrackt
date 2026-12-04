@@ -5,6 +5,7 @@ import logging
 
 from django.contrib.auth.decorators import login_not_required
 from django.http import Http404, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods
 
 from app import api_services
@@ -93,6 +94,7 @@ def api_search(request, token):
     return JsonResponse(payload)
 
 
+@csrf_exempt
 @login_not_required
 @require_http_methods(["PATCH", "PUT"])
 def api_media_update(request, media_type, token, instance_id):
@@ -116,6 +118,7 @@ def api_import_schedules(_request, token):
     return JsonResponse({"schedules": api_services.list_import_schedules(user)})
 
 
+@csrf_exempt
 @login_not_required
 @require_http_methods(["DELETE"])
 def api_import_schedule_delete(request, token):
@@ -133,6 +136,7 @@ def api_import_schedule_delete(request, token):
     return JsonResponse({"deleted": True, "task_name": task_name})
 
 
+@csrf_exempt
 @login_not_required
 @require_http_methods(["POST"])
 def api_trigger_import(request, source, token):

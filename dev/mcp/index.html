@@ -706,6 +706,12 @@
 </tr>
 </tbody>
 </table>
+<h2 id="writes-mcp-vs-rest">Writes (MCP vs REST)<a class="headerlink" href="#writes-mcp-vs-rest" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>MCP</strong> (<code>yamtrack_update_media</code>, <code>yamtrack_trigger_import</code>, …) calls the same Python services as the JSON API <strong>in process</strong> — no Django CSRF layer.</li>
+<li><strong>REST</strong> (<code>PATCH</code>/<code>PUT</code>/<code>POST</code>/<code>DELETE</code> on <code>/api/v1/...</code>) is token-authenticated and <strong>csrf-exempt</strong> so bots and scripts can write without session cookies.</li>
+</ul>
+<p>Updatable fields via API/MCP: <code>status</code>, <code>progress</code>, <code>score</code>, <code>notes</code>, <code>start_date</code>, <code>end_date</code>. Status values: <code>Completed</code>, <code>In progress</code>, <code>Planning</code>, <code>Paused</code>, <code>Dropped</code>.</p>
 <h2 id="tools">Tools<a class="headerlink" href="#tools" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>yamtrack_profile</code></li>

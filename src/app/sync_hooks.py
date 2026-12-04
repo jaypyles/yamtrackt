@@ -15,6 +15,8 @@ SHELL_SCRIPT_NAME = "shell.sh"
 CONTEXT_FILE_NAME = ".sync_hook_context.json"
 MAX_ITEMS_IN_CONTEXT = 100
 MAX_RELEASE_CHANGES = 40
+MAX_IMPORT_ENTRIES = 50
+MAX_IMPORT_WARNINGS_CHARS = 900
 
 
 @dataclass
@@ -23,6 +25,8 @@ class ItemSyncJobContext:
 
     status: str
     result_message: str
+    job_type: str = "calendar"
+    import_source_label: str = ""
     processed_count: int = 0
     updated_count: int = 0
     events_processed: int = 0
@@ -36,6 +40,14 @@ class ItemSyncJobContext:
     updated_items: list[dict[str, object]] = field(default_factory=list)
     release_changes: list[dict[str, object]] = field(default_factory=list)
     release_changes_truncated: bool = False
+    import_entries: list[dict[str, object]] = field(default_factory=list)
+    import_entries_truncated: bool = False
+    import_mode: str = ""
+    username: str = ""
+    import_created_count: int = 0
+    import_updated_count: int = 0
+    import_counts_by_type: dict[str, int] = field(default_factory=dict)
+    import_warnings: str = ""
 
 
 def data_dir() -> Path:
@@ -109,6 +121,9 @@ def on_item_sync_job_complete(
     if context is not None:
         env["YAMTRACK_SYNC_RESULT"] = context.result_message
         env["YAMTRACK_SYNC_STATUS"] = context.status
+        env["YAMTRACK_SYNC_JOB_TYPE"] = context.job_type
+        if context.import_source_label:
+            env["YAMTRACK_SYNC_IMPORT_SOURCE"] = context.import_source_label
         env["YAMTRACK_SYNC_PROCESSED_COUNT"] = str(context.processed_count)
         env["YAMTRACK_SYNC_UPDATED_COUNT"] = str(context.updated_count)
         env["YAMTRACK_SYNC_EVENTS_PROCESSED"] = str(context.events_processed)

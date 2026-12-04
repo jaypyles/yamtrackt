@@ -49,6 +49,8 @@ Cursor `mcp.json` example:
 
 Default: streamable HTTP on `127.0.0.1:23848/mcp`, proxied by nginx at **`/mcp`** on the main Yamtrack port.
 
+Nginx sets `Host: 127.0.0.1:23848` when proxying to MCP (the Python server only accepts localhost Host headers). Docker clients can also send that `Host` when calling `http://yamtrackt:<port>/mcp`.
+
 Set `MCP_RESOURCE_URL` to the public URL (e.g. `https://track.example.com/mcp`) for OAuth metadata.
 
 Environment:

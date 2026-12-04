@@ -44,3 +44,9 @@ class ApiServicesTests(TestCase):
     def test_update_media_requires_fields(self):
         with self.assertRaises(api_services.ApiError):
             api_services.update_media(self.user, MediaTypes.MOVIE.value, 999, {})
+
+    @patch("app.api_services.services.get_media_metadata")
+    def test_create_media_requires_source_and_id(self, mock_metadata):
+        mock_metadata.return_value = {"title": "x", "image": ""}
+        with self.assertRaises(api_services.ApiError):
+            api_services.create_media(self.user, MediaTypes.ANIME.value, {})

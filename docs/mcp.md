@@ -68,7 +68,9 @@ Environment:
 - **MCP** (`yamtrack_update_media`, `yamtrack_trigger_import`, …) calls the same Python services as the JSON API **in process** — no Django CSRF layer.
 - **REST** (`PATCH`/`PUT`/`POST`/`DELETE` on `/api/v1/...`) is token-authenticated and **csrf-exempt** so bots and scripts can write without session cookies.
 
-Updatable fields via API/MCP: `status`, `progress`, `score`, `notes`, `start_date`, `end_date`. Status values: `Completed`, `In progress`, `Planning`, `Paused`, `Dropped`.
+Updatable fields via API/MCP: `status`, `progress`, `score`, `notes`, `start_date`, `end_date`. Status values: `Completed`, `In progress`, `Planning`, `Paused`, `Dropped` (strings — not numeric codes).
+
+**Track new titles:** `POST /api/v1/media/<type>/<token>/` with JSON `{"source":"mal","media_id":"34599","status":"Planning"}` or MCP `yamtrack_track_media`. Listing endpoint was GET-only before; POST returned CSRF 403, not a missing permission.
 
 ## Tools
 
@@ -76,6 +78,7 @@ Updatable fields via API/MCP: `status`, `progress`, `score`, `notes`, `start_dat
 - `yamtrack_statistics`
 - `yamtrack_list_media`
 - `yamtrack_search_catalog`
+- `yamtrack_track_media`
 - `yamtrack_update_media`
 - `yamtrack_trigger_import`
 - `yamtrack_list_import_schedules`
@@ -88,6 +91,7 @@ Updatable fields via API/MCP: `status`, `progress`, `score`, `notes`, `start_dat
 | GET | `/api/v1/profile/<token>/` |
 | GET | `/api/v1/statistics/<token>/` |
 | GET | `/api/v1/media/<type>/<token>/` |
+| POST | `/api/v1/media/<type>/<token>/` (`source`, `media_id`, optional `status`, …) |
 | PATCH | `/api/v1/media/<type>/<token>/<id>/` |
 | GET | `/api/v1/search/<token>/` |
 | GET | `/api/v1/import-schedules/<token>/` |

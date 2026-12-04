@@ -15,7 +15,7 @@ urlpatterns = [
     ),
     path(
         "api/v1/media/<media_type:media_type>/<str:token>/",
-        api.api_media_list,
+        api.api_media_collection,
         name="api_media_list",
     ),
     path(

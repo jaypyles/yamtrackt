@@ -48,8 +48,7 @@ def api_statistics(request, token):
 
 
 @login_not_required
-@require_GET
-def api_media_list(request, media_type, token):
+def _api_media_list(request, media_type, token):
     """Return tracked media for the user identified by token."""
     user = _api_user(token)
     try:
@@ -68,6 +67,30 @@ def api_media_list(request, media_type, token):
     except api_services.NotFoundError as error:
         raise Http404(error.message) from error
     return JsonResponse(payload)
+
+
+@csrf_exempt
+@login_not_required
+@require_http_methods(["POST"])
+def _api_media_create(request, media_type, token):
+    """Track new media from a provider (source + media_id)."""
+    user = _api_user(token)
+    try:
+        body = _json_body(request)
+        entry = api_services.create_media(user, media_type, body)
+    except api_services.ApiError as error:
+        return _api_error_response(error)
+    return JsonResponse({"media": entry}, status=201)
+
+
+@csrf_exempt
+@login_not_required
+@require_http_methods(["GET", "POST"])
+def api_media_collection(request, media_type, token):
+    """List (GET) or track new (POST) media for the token owner."""
+    if request.method == "GET":
+        return _api_media_list(request, media_type, token)
+    return _api_media_create(request, media_type, token)
 
 
 @login_not_required

@@ -16,6 +16,7 @@ CONTEXT_FILE_NAME = ".sync_hook_context.json"
 MAX_ITEMS_IN_CONTEXT = 100
 MAX_RELEASE_CHANGES = 40
 MAX_IMPORT_ENTRIES = 50
+MAX_IMPORT_WARNINGS_CHARS = 900
 
 
 @dataclass
@@ -41,6 +42,12 @@ class ItemSyncJobContext:
     release_changes_truncated: bool = False
     import_entries: list[dict[str, object]] = field(default_factory=list)
     import_entries_truncated: bool = False
+    import_mode: str = ""
+    username: str = ""
+    import_created_count: int = 0
+    import_updated_count: int = 0
+    import_counts_by_type: dict[str, int] = field(default_factory=dict)
+    import_warnings: str = ""
 
 
 def data_dir() -> Path:

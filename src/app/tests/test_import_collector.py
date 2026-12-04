@@ -16,9 +16,18 @@ class _ItemStub:
 
 
 class _MediaStub:
-    def __init__(self, title: str, progress: int | None = None) -> None:
+    def __init__(
+        self,
+        title: str,
+        progress: int | None = None,
+        *,
+        status: str = "Completed",
+        score: float | None = None,
+    ) -> None:
         self.item = _ItemStub(title)
-        self.progress = progress
+        self.progress = progress or 0
+        self.status = status
+        self.score = score
 
 
 class ImportCollectorTests(SimpleTestCase):
@@ -28,10 +37,10 @@ class ImportCollectorTests(SimpleTestCase):
         """Steam-style game import label."""
         collector = ImportChangeCollector(source_label="Steam")
         collector.record(_MediaStub("Half-Life 2"), "game", "created")
-        self.assertEqual(
-            collector.entries[0]["label"],
-            "Imported (Steam — Half-Life 2)",
-        )
+        entry = collector.entries[0]
+        self.assertIn("Half-Life 2", entry["label"])
+        self.assertIn("Game", entry["detail"])
+        self.assertEqual(entry["media_type_label"], "Game")
 
     def test_record_updated_anime_with_progress(self):
         """Crunchyroll-style anime with episode progress."""

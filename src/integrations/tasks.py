@@ -13,6 +13,7 @@ from app.mixins import disable_fetch_releases
 from app.models import MediaTypes
 from app.sync_hooks import (
     MAX_IMPORT_ENTRIES,
+    MAX_IMPORT_WARNINGS_CHARS,
     ItemSyncJobContext,
     on_item_sync_job_complete,
 )
@@ -109,6 +110,21 @@ def import_media(
         message = format_import_message(imported_counts, warnings)
         total = sum(imported_counts.values())
         truncated = len(collector.entries) > MAX_IMPORT_ENTRIES
+        created_count = sum(
+            1 for entry in collector.entries if entry.get("action") == "created"
+        )
+        updated_count = sum(
+            1 for entry in collector.entries if entry.get("action") == "updated"
+        )
+        counts_by_type = {
+            MediaTypes(media_type).label: count
+            for media_type, count in imported_counts.items()
+            if count
+        }
+        warning_text = (warnings or "").strip()
+        if len(warning_text) > 900:
+            warning_text = f"{warning_text[:897]}…"
+
         on_item_sync_job_complete(
             context=ItemSyncJobContext(
                 job_type="import",
@@ -117,8 +133,14 @@ def import_media(
                 result_message=message,
                 processed_count=total,
                 user_id=user_id,
+                username=user.username,
+                import_mode=mode,
                 started_at=started_at,
                 duration_seconds=round(time.monotonic() - job_start, 2),
+                import_created_count=created_count,
+                import_updated_count=updated_count,
+                import_counts_by_type=counts_by_type,
+                import_warnings=warning_text,
                 import_entries=collector.entries[:MAX_IMPORT_ENTRIES],
                 import_entries_truncated=truncated,
             ),

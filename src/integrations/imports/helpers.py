@@ -15,6 +15,7 @@ from django_celery_beat.models import CrontabSchedule, PeriodicTask
 from simple_history.utils import bulk_create_with_history, bulk_update_with_history
 
 import app
+from app.import_collector import active_import_collector
 from app.models import MediaTypes, Status
 
 logger = logging.getLogger(__name__)
@@ -437,6 +438,11 @@ def bulk_create_media(bulk_media_list, user):
             )
             update_episode_references(bulk_media, user)
 
+        collector = active_import_collector()
+        if collector:
+            for media_obj in bulk_media:
+                collector.record(media_obj, media_type, "created")
+
         bulk_create_with_history(
             bulk_media,
             model,
@@ -466,6 +472,11 @@ def bulk_update_media(bulk_media_list, fields_by_media_type, user):
         model = apps.get_model(app_label="app", model_name=media_type)
 
         logger.info("Bulk updating %s", media_type)
+        collector = active_import_collector()
+        if collector:
+            for media_obj in bulk_media:
+                collector.record(media_obj, media_type, "updated")
+
         bulk_update_with_history(
             bulk_media,
             model,

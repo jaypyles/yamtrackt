@@ -1,19 +1,9 @@
 import logging
-import time
-from datetime import UTC, datetime
 
 from django.utils.translation import gettext as _
 
 from app.models import MediaTypes, Sources
-from app.sync_hooks import (
-    MAX_ITEMS_IN_CONTEXT,
-    MAX_RELEASE_CHANGES,
-    ItemSyncJobContext,
-    event_change_snapshot,
-    item_snapshot,
-    on_item_sync_job_complete,
-    resolve_user_id,
-)
+from app.sync_hooks import event_change_snapshot
 from events.models import Event
 
 from .anime import process_anime_bulk
@@ -27,35 +17,12 @@ logger = logging.getLogger(__name__)
 
 def fetch_releases(user=None, items_to_process=None):
     """Fetch and process releases for the calendar."""
-    started_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    job_start = time.monotonic()
-
-    def finish(context: ItemSyncJobContext):
-        context.started_at = started_at
-        context.duration_seconds = round(time.monotonic() - job_start, 2)
-        on_item_sync_job_complete(context=context)
-        return context.result_message
-
     if items_to_process and items_to_process[0].source == Sources.MANUAL.value:
-        message = _("Manual sources are not processed")
-        return finish(
-            ItemSyncJobContext(
-                status="skipped_manual",
-                result_message=str(message),
-                user_id=resolve_user_id(user),
-            ),
-        )
+        return _("Manual sources are not processed")
 
     items_to_process = items_to_process or get_items_to_process(user)
     if not items_to_process:
-        message = _("No items to process")
-        return finish(
-            ItemSyncJobContext(
-                status="no_items",
-                result_message=str(message),
-                user_id=resolve_user_id(user),
-            ),
-        )
+        return _("No items to process")
 
     logger.info(
         "Processing %d items:\n%s",
@@ -64,35 +31,11 @@ def fetch_releases(user=None, items_to_process=None):
     )
 
     events_bulk = process_items(items_to_process)
-    items_updated, events_created, events_updated, release_changes = save_events(
+    items_updated, _events_created, _events_updated, _release_changes = save_events(
         events_bulk,
     )
-    events_deleted = cleanup_invalid_events(events_bulk)
-    message = generate_final_message(items_to_process, items_updated)
-    truncated = len(release_changes) > MAX_RELEASE_CHANGES
-
-    return finish(
-        ItemSyncJobContext(
-            status="completed",
-            result_message=message,
-            processed_count=len(items_to_process),
-            updated_count=len(items_updated),
-            events_processed=len(events_bulk),
-            events_created=events_created,
-            events_updated=events_updated,
-            events_deleted=events_deleted,
-            user_id=resolve_user_id(user),
-            processed_items=[
-                item_snapshot(item) for item in items_to_process[:MAX_ITEMS_IN_CONTEXT]
-            ],
-            updated_items=[
-                item_snapshot(item)
-                for item in list(items_updated)[:MAX_ITEMS_IN_CONTEXT]
-            ],
-            release_changes=release_changes[:MAX_RELEASE_CHANGES],
-            release_changes_truncated=truncated,
-        ),
-    )
+    cleanup_invalid_events(events_bulk)
+    return generate_final_message(items_to_process, items_updated)
 
 
 def process_items(items_to_process):

@@ -1,19 +1,9 @@
 #!/bin/sh
 # Copy to shell.sh beside db.sqlite3 (same folder as this example).
-# Discord embed layout matches homelab backup notifications (rdg backup-volumes.sh).
+# Fires after each integration import (Steam, Crunchyroll, Trakt, …), not calendar reload.
+#
+# See compose repo config/media/yamtrack/shell.sh for the Discord embed builder.
 
 set -e
-
-ACTIVITY_MONITOR_URL="${ACTIVITY_MONITOR_URL:-http://activity-monitor:8080}"
-
-STATUS="${YAMTRACK_SYNC_STATUS:-unknown}"
-PROCESSED="${YAMTRACK_SYNC_PROCESSED_COUNT:-0}"
-UPDATED="${YAMTRACK_SYNC_UPDATED_COUNT:-0}"
-CREATED="${YAMTRACK_SYNC_EVENTS_CREATED:-0}"
-EVENT_UPDATED="${YAMTRACK_SYNC_EVENTS_UPDATED:-0}"
-DELETED="${YAMTRACK_SYNC_EVENTS_DELETED:-0}"
-HOST="${YAMTRACK_SYNC_HOST:-$(hostname -s 2>/dev/null || hostname)}"
-STARTED="${YAMTRACK_SYNC_STARTED_AT:-}"
-DURATION_RAW="${YAMTRACK_SYNC_DURATION_SECONDS:-0}"
-
-# See compose repo config/media/yamtrack/shell.sh for full embed builder.
+echo "use config/media/yamtrack/shell.sh from the compose repo" >&2
+exit 1

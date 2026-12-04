@@ -5,11 +5,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
+from django.utils.translation import gettext_lazy as _
 
 from app.sync_hooks import (
     ItemSyncJobContext,
     data_dir,
     event_change_snapshot,
+    json_safe,
     on_item_sync_job_complete,
 )
 
@@ -36,6 +38,14 @@ class _EventStub:
 
 class SyncHooksTests(SimpleTestCase):
     """Tests for post-sync shell hook."""
+
+    def test_json_safe_coerces_lazy_dict_keys(self):
+        """gettext lazy labels must not break hook JSON serialization."""
+        payload = {_("Anime"): 2, "nested": [{"label": _("TV Show")}]}
+        safe = json_safe(payload)
+        encoded = json.dumps(safe, ensure_ascii=False)
+        self.assertIn("Anime", encoded)
+        self.assertEqual(safe["Anime"], 2)
 
     def test_skips_when_shell_sh_missing(self):
         """Do not invoke subprocess when shell.sh is absent."""

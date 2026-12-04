@@ -50,6 +50,17 @@ class ItemSyncJobContext:
     import_warnings: str = ""
 
 
+def json_safe(value: object) -> object:
+    """Coerce hook context values for JSON (e.g. gettext lazy strings)."""
+    if isinstance(value, dict):
+        return {str(key): json_safe(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [json_safe(item) for item in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    return str(value)
+
+
 def data_dir() -> Path:
     """Return Yamtrack writable data directory (SQLite, imports, shell.sh)."""
     return Path(settings.BASE_DIR) / "db"
@@ -135,12 +146,13 @@ def on_item_sync_job_complete(
         env["YAMTRACK_SYNC_STARTED_AT"] = context.started_at
         env["YAMTRACK_SYNC_DURATION_SECONDS"] = str(context.duration_seconds)
         try:
-            context_path.write_text(
-                json.dumps(asdict(context), ensure_ascii=False),
-                encoding="utf-8",
+            context_json = json.dumps(
+                json_safe(asdict(context)),
+                ensure_ascii=False,
             )
+            context_path.write_text(context_json, encoding="utf-8")
             env["YAMTRACK_SYNC_CONTEXT_FILE"] = str(context_path)
-            env["YAMTRACK_SYNC_JSON"] = json.dumps(asdict(context), ensure_ascii=False)
+            env["YAMTRACK_SYNC_JSON"] = context_json
         except OSError:
             logger.exception("Failed to write sync hook context file")
     elif result_message is not None:

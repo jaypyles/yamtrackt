@@ -117,7 +117,7 @@ def import_media(
             1 for entry in collector.entries if entry.get("action") == "updated"
         )
         counts_by_type = {
-            MediaTypes(media_type).label: count
+            str(MediaTypes(media_type).label): count
             for media_type, count in imported_counts.items()
             if count
         }

@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 SHELL_SCRIPT_NAME = "shell.sh"
 CONTEXT_FILE_NAME = ".sync_hook_context.json"
 MAX_ITEMS_IN_CONTEXT = 100
+MAX_RELEASE_CHANGES = 40
 
 
 @dataclass
@@ -33,6 +34,8 @@ class ItemSyncJobContext:
     duration_seconds: float = 0
     processed_items: list[dict[str, object]] = field(default_factory=list)
     updated_items: list[dict[str, object]] = field(default_factory=list)
+    release_changes: list[dict[str, object]] = field(default_factory=list)
+    release_changes_truncated: bool = False
 
 
 def data_dir() -> Path:
@@ -48,6 +51,33 @@ def item_snapshot(item) -> dict[str, object]:
         "media_type": item.media_type,
         "source": item.source,
         "media_id": item.media_id,
+    }
+
+
+def format_release_label(event) -> str:
+    """Human label for a calendar event (safe for all media types)."""
+    item = event.item
+    if event.content_number is None:
+        return str(item)
+    try:
+        from app import config
+
+        short_unit = config.get_translated_short_unit(item.media_type)
+        return f"{item} {short_unit}{event.content_number}"
+    except KeyError:
+        return f"{item} ({event.content_number})"
+
+
+def event_change_snapshot(event, action: str) -> dict[str, object]:
+    """Serialize a calendar release create/update for notifications."""
+    item = event.item
+    return {
+        "action": action,
+        "label": format_release_label(event),
+        "item_title": str(item),
+        "content_number": event.content_number,
+        "media_type": item.media_type,
+        "datetime": event.datetime.isoformat() if event.datetime else "",
     }
 
 

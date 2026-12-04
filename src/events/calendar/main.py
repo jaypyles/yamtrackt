@@ -7,7 +7,9 @@ from django.utils.translation import gettext as _
 from app.models import MediaTypes, Sources
 from app.sync_hooks import (
     MAX_ITEMS_IN_CONTEXT,
+    MAX_RELEASE_CHANGES,
     ItemSyncJobContext,
+    event_change_snapshot,
     item_snapshot,
     on_item_sync_job_complete,
     resolve_user_id,
@@ -25,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 def fetch_releases(user=None, items_to_process=None):
     """Fetch and process releases for the calendar."""
-    started_at = datetime.now(UTC).isoformat()
+    started_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     job_start = time.monotonic()
 
     def finish(context: ItemSyncJobContext):
@@ -62,9 +64,12 @@ def fetch_releases(user=None, items_to_process=None):
     )
 
     events_bulk = process_items(items_to_process)
-    items_updated, events_created, events_updated = save_events(events_bulk)
+    items_updated, events_created, events_updated, release_changes = save_events(
+        events_bulk,
+    )
     events_deleted = cleanup_invalid_events(events_bulk)
     message = generate_final_message(items_to_process, items_updated)
+    truncated = len(release_changes) > MAX_RELEASE_CHANGES
 
     return finish(
         ItemSyncJobContext(
@@ -84,6 +89,8 @@ def fetch_releases(user=None, items_to_process=None):
                 item_snapshot(item)
                 for item in list(items_updated)[:MAX_ITEMS_IN_CONTEXT]
             ],
+            release_changes=release_changes[:MAX_RELEASE_CHANGES],
+            release_changes_truncated=truncated,
         ),
     )
 
@@ -128,6 +135,7 @@ def save_events(events_bulk):
 
     to_create = []
     to_update = []
+    release_changes = []
 
     for event in events_bulk:
         items_updated.add(event.item)
@@ -138,14 +146,22 @@ def save_events(events_bulk):
                 existing_event = existing_with_content[key]
                 existing_event.datetime = event.datetime
                 to_update.append(existing_event)
+                release_changes.append(
+                    event_change_snapshot(existing_event, "updated"),
+                )
             else:
                 to_create.append(event)
+                release_changes.append(event_change_snapshot(event, "created"))
         elif event.item_id in existing_without_content:
             existing_event = existing_without_content[event.item_id]
             existing_event.datetime = event.datetime
             to_update.append(existing_event)
+            release_changes.append(
+                event_change_snapshot(existing_event, "updated"),
+            )
         else:
             to_create.append(event)
+            release_changes.append(event_change_snapshot(event, "created"))
 
     if to_create:
         Event.objects.bulk_create(to_create)
@@ -160,7 +176,7 @@ def save_events(events_bulk):
         len(to_update),
     )
 
-    return items_updated, len(to_create), len(to_update)
+    return items_updated, len(to_create), len(to_update), release_changes
 
 
 def format_items(items):

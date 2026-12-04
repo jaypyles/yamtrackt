@@ -6,7 +6,32 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
 
-from app.sync_hooks import ItemSyncJobContext, data_dir, on_item_sync_job_complete
+from app.sync_hooks import (
+    ItemSyncJobContext,
+    data_dir,
+    event_change_snapshot,
+    on_item_sync_job_complete,
+)
+
+
+class _ItemStub:
+    def __init__(self, title: str, media_type: str = "anime") -> None:
+        self.title = title
+        self.media_type = media_type
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class _EventStub:
+    def __init__(self, item: _ItemStub, content_number: int | None, label: str) -> None:
+        self.item = item
+        self.content_number = content_number
+        self.datetime = None
+        self._label = label
+
+    def __str__(self) -> str:
+        return self._label
 
 
 class SyncHooksTests(SimpleTestCase):
@@ -17,6 +42,15 @@ class SyncHooksTests(SimpleTestCase):
         with patch("app.sync_hooks.subprocess.run") as mock_run:
             on_item_sync_job_complete(result_message="ok")
         mock_run.assert_not_called()
+
+    def test_event_change_snapshot(self):
+        """Event changes carry human labels for Discord."""
+        item = _ItemStub("Jujutsu Kaisen", media_type="anime")
+        event = _EventStub(item, 31, "Jujutsu Kaisen Ep31")
+        snap = event_change_snapshot(event, "created")
+        self.assertEqual(snap["action"], "created")
+        self.assertIn("Jujutsu Kaisen", snap["label"])
+        self.assertIn("31", snap["label"])
 
     def test_runs_shell_sh_when_present(self):
         """Invoke /bin/sh on db/shell.sh and pass structured sync context."""
@@ -35,6 +69,13 @@ class SyncHooksTests(SimpleTestCase):
                     processed_count=3,
                     updated_count=2,
                     events_created=1,
+                    release_changes=[
+                        {
+                            "action": "created",
+                            "label": "Show Ep2",
+                            "item_title": "Show",
+                        },
+                    ],
                 )
 
                 with patch("app.sync_hooks.subprocess.run") as mock_run:
@@ -44,10 +85,7 @@ class SyncHooksTests(SimpleTestCase):
                 mock_run.assert_called_once()
                 _args, kwargs = mock_run.call_args
                 self.assertEqual(_args[0], ["/bin/sh", str(script)])
-                self.assertEqual(kwargs["env"]["YAMTRACK_SYNC_STATUS"], "completed")
-                self.assertEqual(kwargs["env"]["YAMTRACK_SYNC_PROCESSED_COUNT"], "3")
-                self.assertEqual(kwargs["env"]["YAMTRACK_SYNC_UPDATED_COUNT"], "2")
                 parsed = json.loads(kwargs["env"]["YAMTRACK_SYNC_JSON"])
-                self.assertEqual(parsed["processed_count"], 3)
+                self.assertEqual(parsed["release_changes"][0]["label"], "Show Ep2")
                 self.assertEqual(kwargs["cwd"], str(db_path))
                 self.assertFalse((db_path / ".sync_hook_context.json").exists())

@@ -711,13 +711,15 @@
 <li><strong>MCP</strong> (<code>yamtrack_update_media</code>, <code>yamtrack_trigger_import</code>, …) calls the same Python services as the JSON API <strong>in process</strong> — no Django CSRF layer.</li>
 <li><strong>REST</strong> (<code>PATCH</code>/<code>PUT</code>/<code>POST</code>/<code>DELETE</code> on <code>/api/v1/...</code>) is token-authenticated and <strong>csrf-exempt</strong> so bots and scripts can write without session cookies.</li>
 </ul>
-<p>Updatable fields via API/MCP: <code>status</code>, <code>progress</code>, <code>score</code>, <code>notes</code>, <code>start_date</code>, <code>end_date</code>. Status values: <code>Completed</code>, <code>In progress</code>, <code>Planning</code>, <code>Paused</code>, <code>Dropped</code>.</p>
+<p>Updatable fields via API/MCP: <code>status</code>, <code>progress</code>, <code>score</code>, <code>notes</code>, <code>start_date</code>, <code>end_date</code>. Status values: <code>Completed</code>, <code>In progress</code>, <code>Planning</code>, <code>Paused</code>, <code>Dropped</code> (strings — not numeric codes).</p>
+<p><strong>Track new titles:</strong> <code>POST /api/v1/media/&lt;type&gt;/&lt;token&gt;/</code> with JSON <code>{"source":"mal","media_id":"34599","status":"Planning"}</code> or MCP <code>yamtrack_track_media</code>. Listing endpoint was GET-only before; POST returned CSRF 403, not a missing permission.</p>
 <h2 id="tools">Tools<a class="headerlink" href="#tools" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>yamtrack_profile</code></li>
 <li><code>yamtrack_statistics</code></li>
 <li><code>yamtrack_list_media</code></li>
 <li><code>yamtrack_search_catalog</code></li>
+<li><code>yamtrack_track_media</code></li>
 <li><code>yamtrack_update_media</code></li>
 <li><code>yamtrack_trigger_import</code></li>
 <li><code>yamtrack_list_import_schedules</code></li>
@@ -743,6 +745,10 @@
 <tr>
 <td>GET</td>
 <td><code>/api/v1/media/&lt;type&gt;/&lt;token&gt;/</code></td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/v1/media/&lt;type&gt;/&lt;token&gt;/</code> (<code>source</code>, <code>media_id</code>, optional <code>status</code>, …)</td>
 </tr>
 <tr>
 <td>PATCH</td>

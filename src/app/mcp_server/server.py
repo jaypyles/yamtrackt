@@ -15,8 +15,9 @@ from app.mcp_server.auth import YamtrackTokenVerifier, resolve_tool_token
 mcp = MCPServer(
     "yamtrack",
     instructions=(
-        "Track and query Yamtrack media libraries. Use the user's API token "
-        "(Settings → Integrations) via tool `token` or YAMTRACK_API_TOKEN."
+        "Track and query Yamtrack media libraries. HTTP tools use the "
+        "authenticated bearer token; stdio uses tool `token` or "
+        "YAMTRACK_API_TOKEN."
     ),
     auth=AuthSettings(
         issuer_url=settings.MCP_RESOURCE_URL,

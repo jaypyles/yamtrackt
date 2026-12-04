@@ -11,6 +11,9 @@ Use the per-user API token from **Settings → Integrations** (same token as `/a
 | **stdio** | `YAMTRACK_API_TOKEN` env or `token` argument on each tool |
 | **HTTP** (`/mcp`) | `Authorization: Bearer <token>` |
 
+HTTP tools use the authenticated bearer token's user. A `token` tool argument
+or `YAMTRACK_API_TOKEN` cannot override that identity.
+
 ## stdio (local / Cursor)
 
 ```bash

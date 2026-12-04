@@ -122,8 +122,8 @@ def import_media(
             if count
         }
         warning_text = (warnings or "").strip()
-        if len(warning_text) > 900:
-            warning_text = f"{warning_text[:897]}…"
+        if len(warning_text) > MAX_IMPORT_WARNINGS_CHARS:
+            warning_text = f"{warning_text[: MAX_IMPORT_WARNINGS_CHARS - 3]}…"
 
         on_item_sync_job_complete(
             context=ItemSyncJobContext(

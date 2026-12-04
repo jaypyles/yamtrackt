@@ -6,7 +6,7 @@ from app.import_collector import ImportChangeCollector
 
 
 class _ItemStub:
-    def __init__(self, title: str, source: str = "steam") -> None:
+    def __init__(self, title: str, source: str = "igdb") -> None:
         self.title = title
         self.source = source
         self.media_id = "1"

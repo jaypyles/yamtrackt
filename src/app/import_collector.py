@@ -40,7 +40,7 @@ class ImportChangeCollector:
         score = getattr(media_obj, "score", None)
         status = getattr(media_obj, "status", "") or ""
         media_type_label = MediaTypes(media_type).label
-        metadata_source_label = Sources(item.source).label
+        metadata_source_label = _metadata_source_label(item.source)
 
         detail_parts: list[str] = [media_type_label]
         if progress_display:
